@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoopIvoire - Gestion Agricole</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #FAFAFA; }
+        .bg-agri-green { background-color: #4CAF50; }
+        .text-agri-green { color: #4CAF50; }
+        .bg-agri-orange { background-color: #FF9800; }
+        .bg-agri-blue { background-color: #2196F3; }
+        .card { background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .nav-item.active { border-bottom: 3px solid #4CAF50; color: #4CAF50; }
+    </style>
+</head>
+<body class="pb-20 md:pb-0">
+
+    <!-- Navigation Mobile/Desktop -->
+    <nav class="bg-white border-b sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 bg-agri-green rounded-lg flex items-center justify-center text-white">
+                        <i class="fas fa-leaf"></i>
+                    </div>
+                    <span class="text-xl font-bold text-gray-800">CoopIvoire</span>
+                </div>
+                <div class="hidden md:flex space-x-8">
+                    <button onclick="showSection('dashboard')" class="nav-item active py-5 font-semibold">Tableau de bord</button>
+                    <button onclick="showSection('members')" class="nav-item py-5 font-semibold">Membres</button>
+                    <button onclick="showSection('collection')" class="nav-item py-5 font-semibold">Collecte</button>
+                    <button onclick="showSection('b2b')" class="nav-item py-5 font-semibold">Espace B2B</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenu Principal -->
+    <main class="max-w-7xl mx-auto p-4 md:p-8">
+        
+        <!-- SECTION DASHBOARD -->
+        <section id="section-dashboard" class="space-y-6">
+            <h1 class="text-2xl font-bold text-gray-800">Tableau de Bord</h1>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="card p-6 border-l-4 border-agri-green">
+                    <p class="text-sm text-gray-500 uppercase font-bold">Membres Actifs</p>
+                    <p id="stat-members" class="text-3xl font-bold">0</p>
+                </div>
+                <div class="card p-6 border-l-4 border-agri-blue">
+                    <p class="text-sm text-gray-500 uppercase font-bold">Total Collecté</p>
+                    <p id="stat-weight" class="text-3xl font-bold">0 kg</p>
+                </div>
+                <div class="card p-6 border-l-4 border-agri-orange">
+                    <p class="text-sm text-gray-500 uppercase font-bold">Cotisations</p>
+                    <p id="stat-contributions" class="text-3xl font-bold">0 FCFA</p>
+                </div>
+                <div class="card p-6 border-l-4 border-gray-400">
+                    <p class="text-sm text-gray-500 uppercase font-bold">Valeur Stock Est.</p>
+                    <p id="stat-stock-value" class="text-3xl font-bold">0 FCFA</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="card p-6">
+                    <h3 class="font-bold mb-4">Dernières Collectes</h3>
+                    <div id="recent-collections" class="space-y-3"></div>
+                </div>
+                <div class="card p-6">
+                    <h3 class="font-bold mb-4">Répartition par Filière</h3>
+                    <div id="crop-distribution" class="space-y-2"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION MEMBRES -->
+        <section id="section-members" class="hidden space-y-6">
+            <div class="flex justify-between items-center">
+                <h1 class="text-2xl font-bold text-gray-800">Registre des Membres</h1>
+                <button onclick="openModal('member-modal')" class="bg-agri-green text-white px-4 py-2 rounded-lg font-bold">
+                    + Nouveau Membre
+                </button>
+            </div>
+            <div class="card overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 border-b">
+                            <tr>
+                                <th class="p-4">Nom</th>
+                                <th class="p-4">Filière</th>
+                                <th class="p-4">Parcelle</th>
+                                <th class="p-4">Statut</th>
+                                <th class="p-4">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="members-list"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION COLLECTE -->
+        <section id="section-collection" class="hidden space-y-6">
+            <h1 class="text-2xl font-bold text-gray-800">Saisie de Pesée / Collecte</h1>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="card p-6 lg:col-span-1">
+                    <form id="form-collection" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-bold mb-1">Membre</label>
+                            <select id="col-member" class="w-full border p-2 rounded-lg" required></select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-1">Produit</label>
+                            <select id="col-product" class="w-full border p-2 rounded-lg" required>
+                                <option>Cacao</option>
+                                <option>Anacarde</option>
+                                <option>Café</option>
+                                <option>Coton</option>
+                                <option>Hévéa</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-sm font-bold mb-1">Poids (kg)</label>
+                                <input type="number" id="col-weight" class="w-full border p-2 rounded-lg" required>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold mb-1">Qualité</label>
+                                <select id="col-quality" class="w-full border p-2 rounded-lg">
+                                    <option>Grade A</option>
+                                    <option>Grade B</option>
+                                    <option>Grade C</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-1">N° de Lot</label>
+                            <input type="text" id="col-lot" class="w-full border p-2 rounded-lg" placeholder="Ex: LOT-2024-001">
+                        </div>
+                        <button type="submit" class="w-full bg-agri-blue text-white py-3 rounded-lg font-bold">Enregistrer la Pesée</button>
+                    </form>
+                </div>
+                <div class="card p-6 lg:col-span-2">
+                    <h3 class="font-bold mb-4">Historique des Entrées</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="p-2">Date</th>
+                                    <th class="p-2">Membre</th>
+                                    <th class="p-2">Produit</th>
+                                    <th class="p-2 text-right">Poids</th>
+                                    <th class="p-2">Lot</th>
+                                </tr>
+                            </thead>
+                            <tbody id="collections-history"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION B2B -->
+        <section id="section-b2b" class="hidden space-y-6">
+            <h1 class="text-2xl font-bold text-gray-800">Aperçu Stock B2B</h1>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="b2b-stock-grid"></div>
+            
+            <div class="card p-6 mt-8">
+                <h2 class="text-xl font-bold mb-4">Demande de Cotation / Achat</h2>
+                <form id="form-b2b" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <input type="text" id="b2b-name" placeholder="Nom Entreprise" class="border p-2 rounded-lg" required>
+                    <select id="b2b-product" class="border p-2 rounded-lg">
+                        <option>Cacao</option>
+                        <option>Anacarde</option>
+                        <option>Café</option>
+                    </select>
+                    <input type="number" id="b2b-weight" placeholder="Volume souhaité (kg)" class="border p-2 rounded-lg" required>
+                    <button type="submit" class="bg-agri-orange text-white font-bold rounded-lg">Envoyer la demande</button>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Navigation Mobile (Bottom) -->
+    <div class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 z-50">
+        <button onclick="showSection('dashboard')" class="flex flex-col items-center text-xs gap-1">
+            <i class="fas fa-chart-pie text-lg"></i> Dashboard
+        </button>
+        <button onclick="showSection('members')" class="flex flex-col items-center text-xs gap-1">
+            <i class="fas fa-users text-lg"></i> Membres
+        </button>
+        <button onclick="showSection('collection')" class="flex flex-col items-center text-xs gap-1">
+            <i class="fas fa-balance-scale text-lg"></i> Collecte
+        </button>
+        <button onclick="showSection('b2b')" class="flex flex-col items-center text-xs gap-1">
+            <i class="fas fa-handshake text-lg"></i> B2B
+        </button>
+    </div>
+
+    <!-- Modal Nouveau Membre -->
+    <div id="member-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center p-4 z-[100]">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md">
+            <h2 class="text-xl font-bold mb-4">Ajouter un Membre</h2>
+            <form id="form-member" class="space-y-4">
+                <input type="text" id="mem-name" placeholder="Nom complet" class="w-full border p-2 rounded-lg" required>
+                <input type="tel" id="mem-phone" placeholder="Téléphone" class="w-full border p-2 rounded-lg">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="number" id="mem-plot" placeholder="Taille parcelle (Ha)" class="w-full border p-2 rounded-lg">
+                    <select id="mem-crop" class="w-full border p-2 rounded-lg">
+                        <option>Cacao</option>
+                        <option>Anacarde</option>
+                        <option>Café</option>
+                        <option>Coton</option>
+                        <option>Hévéa</option>
+                    </select>
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeModal('member-modal')" class="flex-1 bg-gray-200 py-2 rounded-lg font-bold">Annuler</button>
+                    <button type="submit" class="flex-1 bg-agri-green text-white py-2 rounded-lg font-bold">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const supabaseUrl = "https://gglltmvtzrmonfwsgsgb.supabase.co/rest/v1/";
+        const supabaseKey = "sb_publishable_ikEDWbUZQ1iI2cD6ux1fgQ_z85UYaLo";
+        const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+        let members = [];
+        let collections = [];
+        let contributions = [];
+
+        // Navigation
+        function showSection(id) {
+            document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(`section-${id}`).classList.remove('hidden');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            event?.target?.classList?.add('active');
+            if (id === 'dashboard') loadData();
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        // Chargement des données
+        async function loadData() {
+            try {
+                const { data: mems } = await supabase.from('members').select('*').order('name');
+                const { data: cols } = await supabase.from('collections').select('*, members(name)').order('date', { ascending: false });
+                const { data: conts } = await supabase.from('contributions').select('*');
+
+                members = mems || [];
+                collections = cols || [];
+                contributions = conts || [];
+
+                updateUI();
+            } catch (e) {
+                console.error("Erreur chargement Supabase, utilisation localStorage", e);
+                loadLocal();
+            }
+        }
+
+        function updateUI() {
+            // Stats
+            document.getElementById('stat-members').innerText = members.length;
+            const totalWeight = collections.reduce((acc, c) => acc + parseFloat(c.weight), 0);
+            document.getElementById('stat-weight').innerText = `${totalWeight.toLocaleString()} kg`;
+            
+            const totalConts = contributions.reduce((acc, c) => acc + parseInt(c.amount), 0);
+            document.getElementById('stat-contributions').innerText = `${totalConts.toLocaleString()} FCFA`;
+            
+            // Stock Value (Estimation simple: 1000 FCFA / kg)
+            document.getElementById('stat-stock-value').innerText = `${(totalWeight * 1000).toLocaleString()} FCFA`;
+
+            // Members List
+            const membersList = document.getElementById('members-list');
+            membersList.innerHTML = members.map(m => `
+                <tr class="border-b">
+                    <td class="p-4 font-semibold">${m.name}</td>
+                    <td class="p-4">${m.crop_type}</td>
+                    <td class="p-4">${m.plot_size} Ha</td>
+                    <td class="p-4"><span class="px-2 py-1 rounded text-xs font-bold ${m.status === 'Actif' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${m.status}</span></td>
+                    <td class="p-4"><button class="text-blue-500"><i class="fas fa-edit"></i></button></td>
+                </tr>
+            `).join('');
+
+            // Collection Dropdown
+            const colMemberSelect = document.getElementById('col-member');
+            colMemberSelect.innerHTML = members.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+
+            // History
+            const historyList = document.getElementById('collections-history');
+            historyList.innerHTML = collections.slice(0, 10).map(c => `
+                <tr class="border-b">
+                    <td class="p-2 text-xs">${new Date(c.date).toLocaleDateString()}</td>
+                    <td class="p-2">${c.members?.name || 'Inconnu'}</td>
+                    <td class="p-2">${c.product}</td>
+                    <td class="p-2 text-right font-bold">${c.weight} kg</td>
+                    <td class="p-2 text-xs">${c.lot_number || '-'}</td>
+                </tr>
+            `).join('');
+
+            // B2B Stock Grid
+            const products = ['Cacao', 'Anacarde', 'Café', 'Coton', 'Hévéa'];
+            const b2bGrid = document.getElementById('b2b-stock-grid');
+            b2bGrid.innerHTML = products.map(p => {
+                const weight = collections.filter(c => c.product === p).reduce((acc, curr) => acc + parseFloat(curr.weight), 0);
+                return `
+                    <div class="card p-6 text-center">
+                        <h4 class="font-bold text-lg">${p}</h4>
+                        <p class="text-3xl font-bold text-agri-green my-2">${weight} kg</p>
+                        <p class="text-xs text-gray-400">Disponible immédiatement</p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Formulaires
+        document.getElementById('form-member').onsubmit = async (e) => {
+            e.preventDefault();
+            const newMember = {
+                name: document.getElementById('mem-name').value,
+                phone: document.getElementById('mem-phone').value,
+                plot_size: document.getElementById('mem-plot').value,
+                crop_type: document.getElementById('mem-crop').value,
+                status: 'Actif'
+            };
+            await supabase.from('members').insert([newMember]);
+            closeModal('member-modal');
+            loadData();
+        };
+
+        document.getElementById('form-collection').onsubmit = async (e) => {
+            e.preventDefault();
+            const newCol = {
+                member_id: document.getElementById('col-member').value,
+                product: document.getElementById('col-product').value,
+                weight: document.getElementById('col-weight').value,
+                quality: document.getElementById('col-quality').value,
+                lot_number: document.getElementById('col-lot').value
+            };
+            await supabase.from('collections').insert([newCol]);
+            e.target.reset();
+            loadData();
+        };
+
+        document.getElementById('form-b2b').onsubmit = async (e) => {
+            e.preventDefault();
+            const req = {
+                buyer_name: document.getElementById('b2b-name').value,
+                product: document.getElementById('b2b-product').value,
+                requested_weight: document.getElementById('b2b-weight').value
+            };
+            await supabase.from('purchase_requests').insert([req]);
+            alert("Demande envoyée avec succès !");
+            e.target.reset();
+        };
+
+        // Initialisation
+        loadData();
+    </script>
+</body>
+</html>
